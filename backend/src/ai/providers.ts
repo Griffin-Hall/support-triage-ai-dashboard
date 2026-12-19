@@ -21,7 +21,7 @@ export const AI_PROVIDER_LABELS: Record<AIProviderType, string> = {
 export const AI_PROVIDER_MODELS: Record<AIProviderType, string> = {
   [AIProvider.KIMI_CODE_2_5]: 'Kimi Code 2.5',
   [AIProvider.GEMINI]: 'Gemini 2.0 Flash',
-  [AIProvider.OPENAI]: 'gpt-4o-mini',
+  [AIProvider.OPENAI]: 'gpt-6-luna',
 };
 
 export interface AiConfigLike {

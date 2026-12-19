@@ -369,6 +369,7 @@ async function callOpenAiForTicket(ticket: TicketInput, apiKey: string): Promise
       },
       body: JSON.stringify({
         model: getModelForProvider(AIProvider.OPENAI),
+        reasoning_effort: 'none',
         temperature: 0.2,
         response_format: { type: 'json_object' },
         messages: [
