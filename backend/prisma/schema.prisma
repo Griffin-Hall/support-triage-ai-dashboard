@@ -8,38 +8,41 @@ datasource db {
 }
 
 model Ticket {
-  id            String    @id @default(uuid())
+  id            String   @id @default(uuid())
   subject       String
+  escalation    String?
   customerName  String
   customerEmail String
   body          String
-  status        String    @default("OPEN")
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  status        String   @default("OPEN")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   // Relation to AI analysis (1:1, optional)
-  aiAnalysis    TicketAIAnalysis?
+  aiAnalysis TicketAIAnalysis?
 
   @@index([status])
   @@index([createdAt])
 }
 
 model TicketAIAnalysis {
-  id                String    @id @default(uuid())
-  ticketId          String    @unique
-  ticket            Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  id       String @id @default(uuid())
+  ticketId String @unique
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
-  aiTag             String
-  aiPriority        String
-  aiSuggestedReply  String
-  aiProvider        String?
-  aiModel           String?
+  aiTag            String
+  originalTag      String?
+  originalPriority String?
+  aiPriority       String
+  aiSuggestedReply String
+  aiProvider       String?
+  aiModel          String?
 
-  acceptedByAgent   Boolean?  // null = not decided yet, true/false = agent decision
-  finalReply        String?
+  acceptedByAgent Boolean? // null = not decided yet, true/false = agent decision
+  finalReply      String?
 
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([aiTag])
   @@index([aiPriority])
@@ -53,4 +56,86 @@ model AiConfig {
   kimiApiKey     String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+model OrderWorkspace {
+  id        String          @id
+  sequence  Int
+  orders    SalesOrder[]
+  inventory Stock[]
+  activity  OrderActivity[]
+  runs      Extraction[]
+}
+
+model Stock {
+  items     SalesItem[]
+  scope     String
+  workspace OrderWorkspace @relation(fields: [scope], references: [id])
+  product   Int
+  sku       String
+  onHand    Int
+
+  @@id([scope, product])
+  @@unique([scope, sku])
+}
+
+model SalesOrder {
+  scope       String
+  workspace   OrderWorkspace @relation(fields: [scope], references: [id])
+  number      Int
+  customer    Int
+  destination Json
+  state       String
+  source      String
+  receivedAt  DateTime       @db.Timestamptz(3)
+  items       SalesItem[]
+
+  @@id([scope, number])
+  @@index([scope, state])
+}
+
+model SalesItem {
+  inventory Stock      @relation(fields: [scope, product], references: [scope, product], onUpdate: NoAction, onDelete: NoAction)
+  scope     String
+  number    Int
+  line      Int
+  sale      SalesOrder @relation(fields: [scope, number], references: [scope, number])
+  product   Int
+  quantity  Int
+  priceCad  Int
+
+  @@id([scope, number, line])
+  @@index([scope, product])
+}
+
+model OrderActivity {
+  scope       String
+  workspace   OrderWorkspace @relation(fields: [scope], references: [id])
+  requestId   String
+  fingerprint String
+  number      Int?
+  message     String
+  at          DateTime       @db.Timestamptz(3)
+
+  @@id([scope, requestId])
+  @@index([scope, at])
+}
+
+model Extraction {
+  id          String         @id
+  scope       String
+  workspace   OrderWorkspace @relation(fields: [scope], references: [id])
+  text        String
+  engine      String
+  customer    Int?
+  lines       Json
+  warnings    String[]
+  durationMs  Int
+  tokens      Int?
+  orderNumber Int?
+  corrected   Boolean        @default(false)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@unique([scope, orderNumber])
+  @@index([scope, createdAt])
 }

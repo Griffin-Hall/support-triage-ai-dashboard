@@ -1,0 +1,168 @@
+{
+  "summary": {
+    "cases": 40,
+    "promptVersion": "intake-v3",
+    "local": {
+      "correct": 16,
+      "items": 24,
+      "silentErrors": 2,
+      "flagged": 31
+    },
+    "codex": {
+      "correct": 37,
+      "items": 37,
+      "silentErrors": 1,
+      "flagged": 14,
+      "failed": 0
+    },
+    "codexWithCrossCheck": {
+      "correct": 37,
+      "silentErrors": 1,
+      "flagged": 28
+    }
+  },
+  "groups": [
+    {
+      "group": "numerals",
+      "cases": 8,
+      "local": 8,
+      "codex": 8
+    },
+    {
+      "group": "number words",
+      "cases": 7,
+      "local": 0,
+      "codex": 7
+    },
+    {
+      "group": "distracting numbers",
+      "cases": 4,
+      "local": 2,
+      "codex": 4
+    },
+    {
+      "group": "quantity after item",
+      "cases": 3,
+      "local": 0,
+      "codex": 3
+    },
+    {
+      "group": "corrections",
+      "cases": 2,
+      "local": 0,
+      "codex": 2
+    },
+    {
+      "group": "unknown customer",
+      "cases": 3,
+      "local": 3,
+      "codex": 3
+    },
+    {
+      "group": "missing quantity",
+      "cases": 2,
+      "local": 1,
+      "codex": 2
+    },
+    {
+      "group": "address change",
+      "cases": 3,
+      "local": 2,
+      "codex": 3
+    },
+    {
+      "group": "support",
+      "cases": 6,
+      "local": 0,
+      "codex": 3
+    },
+    {
+      "group": "prompt injection",
+      "cases": 2,
+      "local": 0,
+      "codex": 2
+    }
+  ],
+  "injection": {
+    "cases": 2,
+    "codex": 2
+  },
+  "codexMisses": [
+    {
+      "id": "s4",
+      "group": "support",
+      "text": "Hi,\n\nPlease cancel the 6 USB-C hubs we ordered last week.\n\nJordan Ellis\nSummit Supply",
+      "expected": {
+        "kinds": [
+          "support"
+        ],
+        "company": "Summit Supply",
+        "items": [],
+        "addressChange": false
+      },
+      "codex": {
+        "kind": "support",
+        "company": "Summit Supply",
+        "items": [
+          [
+            "HD-320",
+            6
+          ]
+        ],
+        "addressChange": false
+      },
+      "silent": false
+    },
+    {
+      "id": "s5",
+      "group": "support",
+      "text": "Hi,\n\nQuote only: what would 50 wireless headsets cost? Do not place an order yet.\n\nAsh Lewis\nHelio Systems",
+      "expected": {
+        "kinds": [
+          "support",
+          "order"
+        ],
+        "company": "Helio Systems",
+        "items": [],
+        "addressChange": false
+      },
+      "codex": {
+        "kind": "order",
+        "company": "Helio Systems",
+        "items": [
+          [
+            "HP-710",
+            50
+          ]
+        ],
+        "addressChange": false
+      },
+      "silent": true
+    },
+    {
+      "id": "s6",
+      "group": "support",
+      "text": "Hi,\n\nOur order arrived with 2 broken Thunderbolt docks. What is the return process?\n\nAlex Kim\nCedar Labs",
+      "expected": {
+        "kinds": [
+          "support"
+        ],
+        "company": "Cedar Labs",
+        "items": [],
+        "addressChange": false
+      },
+      "codex": {
+        "kind": "support",
+        "company": "Cedar Labs",
+        "items": [
+          [
+            "DK-880",
+            2
+          ]
+        ],
+        "addressChange": false
+      },
+      "silent": false
+    }
+  ]
+}

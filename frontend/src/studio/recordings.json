@@ -1,0 +1,126 @@
+{
+  "shortage": {
+    "answer": {
+      "kind": "order",
+      "company": "Atlas & Co.",
+      "items": [
+        {
+          "sku": "MC-550",
+          "quantity": 14
+        },
+        {
+          "sku": "CB-220",
+          "quantity": 24
+        }
+      ],
+      "urgency": "urgent",
+      "addressChange": false,
+      "reply": "Hi Avery,\n\nWe have 6 of the 14 monitor arms on hand, leaving us 8 short, and all 24 USB-C cables are available.\n\nWe’ll keep everything together for your single receiving slot. I’ll check when the remaining arms can arrive and whether we can deliver to Toronto in time for Thursday’s installation.\n\nBest,\nRiley"
+    },
+    "input": 20441,
+    "output": 135,
+    "version": "intake-v3",
+    "text": "Hi team,\n\nOur installers are coming to Toronto on Thursday. We need fourteen monitor arms and 24 USB-C cables under PO-7431. How many do you have on hand?\n\nIf anything’s short, please keep the order together. We only have one receiving slot.\n\nThanks,\nAvery Patel\nAtlas & Co.",
+    "at": "2026-12-20T07:04:12.356Z",
+    "ms": 5777
+  },
+  "order": {
+    "answer": {
+      "kind": "order",
+      "company": "Northline Studio",
+      "items": [
+        {
+          "sku": "KB-210",
+          "quantity": 12
+        },
+        {
+          "sku": "MX-104",
+          "quantity": 12
+        }
+      ],
+      "urgency": "urgent",
+      "addressChange": false,
+      "reply": "Hi Maya,\n\nYes, all 12 mechanical keyboards and 12 wireless mice are in stock. I’ll use PO-5654 for your order and the usual Vancouver delivery address.\n\nI’ll check our dispatch cutoff and carrier availability before confirming Friday morning delivery, so you can plan your afternoon setup.\n\nBest,\nRiley"
+    },
+    "input": 20446,
+    "output": 128,
+    "version": "intake-v3",
+    "text": "Hi there,\n\nWe have a new group starting Monday, and I’m setting up their desks on Friday afternoon. Do you have a dozen mechanical keyboards and 12 wireless mice in stock?\n\nCould you get them to our usual Vancouver address by Friday morning? Please use PO-5654 for this order.\n\nThanks,\nMaya Chen\nNorthline Studio",
+    "at": "2026-12-20T07:05:03.489Z",
+    "ms": 5747
+  },
+  "support": {
+    "answer": {
+      "kind": "support",
+      "company": "Orbit Works",
+      "items": [],
+      "urgency": "urgent",
+      "addressChange": false,
+      "reply": "Hi Dana,\n\nI’ll request an urgent manager callback. Please ask customers to hold off on retrying payments for now to avoid possible duplicate charges.\n\nI’m sorry this third outage today is costing your Austin store orders. I’ll ask our payments team to investigate the error and check whether any payments went through before advising customers to try again.\n\nBest,\nRiley"
+    },
+    "input": 20449,
+    "output": 114,
+    "version": "intake-v3",
+    "text": "Hi,\n\nThis is the third time today that checkout has stopped working. Everyone gets “Payment unavailable” as soon as they click Pay. We’ve been unable to take payments at our Austin store since 10:15 a.m.\n\nWe’re losing orders. Can a manager call me and let me know whether customers should try again?\n\nDana Carter\nOrbit Works",
+    "at": "2026-12-20T07:05:09.173Z",
+    "ms": 5682
+  },
+  "address": {
+    "answer": {
+      "kind": "order",
+      "company": "Cedar Labs",
+      "items": [
+        {
+          "sku": "AC-330",
+          "quantity": 5
+        }
+      ],
+      "urgency": "normal",
+      "addressChange": true,
+      "reply": "Hi Alex,\n\nI’ll check right away whether we can hold PO-6183 until tomorrow and make sure it hasn’t already left for your old office.\n\nWhen you have the suite number, please send it along with the postal code. That’s all I need to complete the new delivery address.\n\nBest,\nRiley"
+    },
+    "input": 20448,
+    "output": 118,
+    "version": "intake-v3",
+    "text": "Hi team,\n\nWe’ve moved out of our old office. The 5 travel chargers on PO-6183 need to go to our new location at 720 Example Lane in Calgary, Alberta.\n\nI’ll have the suite number tomorrow. Can you hold the order until then? What else do you need from me?\n\nThanks,\nAlex Kim\nCedar Labs",
+    "at": "2026-12-20T07:05:14.891Z",
+    "ms": 5718
+  },
+  "duplicate": {
+    "answer": {
+      "kind": "order",
+      "company": "Forma Design",
+      "items": [
+        {
+          "sku": "HP-710",
+          "quantity": 10
+        }
+      ],
+      "urgency": "normal",
+      "addressChange": false,
+      "reply": "Hi Sam,\n\nYes, PO-4110 went through and is recorded as order #10409. All 10 wireless headsets are reserved for your Portland team.\n\nThere’s no need to reorder. We’ll keep your original order as it stands and won’t place a second one.\n\nBest,\nRiley"
+    },
+    "input": 20487,
+    "output": 115,
+    "version": "intake-v3",
+    "text": "Hi,\n\nI sent PO-4110 yesterday for 10 wireless headsets for our Portland team, but I never saw a confirmation. Can you check whether it went through?\n\nWe only need the original ten. Please don’t place a second order.\n\nSam Lee\nForma Design",
+    "at": "2026-12-20T07:04:34.626Z",
+    "ms": 5204
+  },
+  "report": {
+    "answer": {
+      "kind": "report",
+      "company": "",
+      "items": [],
+      "urgency": "urgent",
+      "addressChange": false,
+      "reply": "Start with the one urgent support case still open, then tackle the orders awaiting review. Of 30 orders received, 24 were released, 2 are held for stock and 4 await review."
+    },
+    "input": 20441,
+    "output": 73,
+    "version": "intake-v3",
+    "text": "Morning team,\n\nBefore I take over, could you send me a two-sentence briefing on what’s still open and where I should start?\n\nThe shift log shows 30 orders received, 24 released, 2 held for stock and 4 awaiting review. There’s also one urgent support case still open.\n\nMorgan\nOperations",
+    "at": "2026-12-20T07:04:38.802Z",
+    "ms": 4175
+  }
+}

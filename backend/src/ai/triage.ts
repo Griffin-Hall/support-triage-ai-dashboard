@@ -30,7 +30,7 @@ export interface TriageResult {
   tag: TagType;
   priority: PriorityType;
   suggestedReply: string;
-  confidence: number;
+  confidence: number | null;
   provider: string;
   model: string;
   usedFallback: boolean;
@@ -197,7 +197,7 @@ function generateSuggestedReply(tag: TagType, ticket: TicketInput, provider: str
 
 ${intro}
 
-Thanks for contacting us about billing. I have reviewed your account details and started validation on the charge history.
+Thanks for contacting us about billing. We can help check the charge history.
 
 If any amount still looks incorrect, please reply with the transaction date and amount so we can complete this quickly.
 
@@ -213,7 +213,7 @@ Thanks for reporting this technical issue. To accelerate resolution, please shar
 2. Any error text or screenshots
 3. Browser or app version
 
-We are also checking platform logs on our side now.
+Please leave out passwords and personal information.
 
 ${closing}`;
 
@@ -222,7 +222,7 @@ ${closing}`;
 
 ${intro}
 
-Thanks for your interest in expanding with us. I have shared your request with our sales team so they can provide the right plan guidance and pricing details.
+Thanks for your interest in expanding with us. We can help compare pricing options.
 
 Please let us know your target seat count and timeline so we can tailor recommendations.
 
@@ -234,7 +234,7 @@ ${closing}`;
 
 ${intro}
 
-Thanks for reaching out. We have logged your request and routed it to the appropriate team for review.
+Thanks for reaching out. Could you share the workspace name and any additional context?
 
 We will follow up with specific guidance shortly.
 
@@ -270,7 +270,7 @@ function toPriority(value: string | undefined): PriorityType {
     : Priority.MEDIUM;
 }
 
-function classifyCategory(text: string): CategoryResult {
+export function classifyCategory(text: string): CategoryResult {
   const scores = categoryRules.map((rule) => ({
     rule,
     score: countKeywords(text, rule.keywords),
@@ -297,7 +297,7 @@ function classifyCategory(text: string): CategoryResult {
     };
   }
 
-  if (second && best.score - second.score <= 1) {
+  if (second && second.score > 0 && best.score - second.score <= 1) {
     return {
       tag: Tag.MISC,
       confidence: 0.55,
@@ -308,18 +308,18 @@ function classifyCategory(text: string): CategoryResult {
   return {
     tag: best.rule.tag,
     confidence: Math.min(0.94, 0.62 + best.score * 0.08),
-    needsReview: false,
+    needsReview: best.score === 1,
   };
 }
 
-function classifyPriority(text: string, tag: TagType): PriorityType {
+export function classifyPriority(text: string, tag: TagType): PriorityType {
   const normalized = normalizeText(text);
-  const urgentCount = urgentSignals.reduce((sum, signal) => sum + (normalized.includes(signal) ? 1 : 0), 0);
+  const urgentCount = countKeywords(normalized, urgentSignals);
   if (urgentCount > 0) {
     return Priority.URGENT;
   }
 
-  const highCount = highSignals.reduce((sum, signal) => sum + (normalized.includes(signal) ? 1 : 0), 0);
+  const highCount = countKeywords(normalized, highSignals);
   if (highCount >= 2) {
     return Priority.HIGH;
   }
@@ -342,7 +342,7 @@ async function keywordTriage(
   const priority = classifyPriority(text, category.tag);
   const suggestedReply = generateSuggestedReply(category.tag, ticket, providerLabel);
 
-  await new Promise((resolve) => setTimeout(resolve, 300 + Math.random() * 350));
+
 
   return {
     tag: category.tag,
@@ -419,7 +419,7 @@ async function callOpenAiForTicket(ticket: TicketInput, apiKey: string): Promise
       tag,
       priority,
       suggestedReply,
-      confidence: 0.93,
+      confidence: null,
       provider: AIProvider.OPENAI,
       model: getModelForProvider(AIProvider.OPENAI),
       usedFallback: false,
@@ -439,13 +439,13 @@ export async function callAiForTicket(
     try {
       return await callOpenAiForTicket(ticket, options.apiKey);
     } catch (error) {
-      console.error('OpenAI call failed, falling back to deterministic triage:', error);
+      console.error('OpenAI call failed, falling back to deterministic triage.');
       return keywordTriage(ticket, KEYWORD_FALLBACK_PROVIDER, 'Keyword Heuristic v2', true);
     }
   }
 
   if (provider === AIProvider.GEMINI || provider === AIProvider.KIMI_CODE_2_5) {
-    return keywordTriage(ticket, provider, getModelForProvider(provider), false);
+    return keywordTriage(ticket, KEYWORD_FALLBACK_PROVIDER, 'Keyword Heuristic v2', true);
   }
 
   return keywordTriage(ticket, KEYWORD_FALLBACK_PROVIDER, 'Keyword Heuristic v2', true);

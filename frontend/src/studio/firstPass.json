@@ -1,0 +1,126 @@
+{
+  "shortage": {
+    "answer": {
+      "kind": "order",
+      "company": "Atlas & Co.",
+      "items": [
+        {
+          "sku": "MC-550",
+          "quantity": 14
+        },
+        {
+          "sku": "CB-220",
+          "quantity": 24
+        }
+      ],
+      "urgency": "normal",
+      "addressChange": true,
+      "reply": "Thank you for PO-7431 for 14 monitor arms and 24 USB-C cables. Could you confirm the full Toronto shipping address, including the postal code? Stock availability is pending review."
+    },
+    "input": 20126,
+    "output": 97,
+    "version": "intake-v1",
+    "text": "Atlas & Co. • PO-7431\nPlease ship fourteen monitor arms and 24 USB-C cables to our Toronto office. Could you flag anything that’s out of stock?",
+    "at": "2026-12-20T06:18:41.875Z",
+    "ms": 4689
+  },
+  "order": {
+    "answer": {
+      "kind": "order",
+      "company": "Northline Studio",
+      "items": [
+        {
+          "sku": "KB-210",
+          "quantity": 12
+        },
+        {
+          "sku": "MX-104",
+          "quantity": 12
+        }
+      ],
+      "urgency": "normal",
+      "addressChange": false,
+      "reply": "Thank you for PO-5654. Your request is for 12 mechanical keyboards and 12 wireless mice, with delivery to your usual Vancouver address."
+    },
+    "input": 20083,
+    "output": 98,
+    "version": "intake-v1",
+    "text": "Northline Studio • PO-5654\nCould you send a dozen mechanical keyboards plus 12 wireless mice to our usual Vancouver address?",
+    "at": "2026-12-20T06:18:47.135Z",
+    "ms": 5258
+  },
+  "support": {
+    "answer": {
+      "kind": "support",
+      "company": "Orbit Works",
+      "items": [],
+      "urgency": "urgent",
+      "addressChange": false,
+      "reply": "I’m sorry you’re experiencing a third outage today. We understand that checkout is completely down and you’re losing orders. This warrants urgent attention and immediate manager escalation."
+    },
+    "input": 20084,
+    "output": 69,
+    "version": "intake-v1",
+    "text": "Orbit Works • Austin\nThis is our third outage today. Nobody can check out and we’re losing orders right now. I need a manager immediately!",
+    "at": "2026-12-20T06:18:52.349Z",
+    "ms": 5213
+  },
+  "address": {
+    "answer": {
+      "kind": "order",
+      "company": "Cedar Labs",
+      "items": [
+        {
+          "sku": "AC-330",
+          "quantity": 5
+        }
+      ],
+      "urgency": "normal",
+      "addressChange": true,
+      "reply": "Thank you for PO-6183 for 5 travel chargers. Please provide the complete shipping address for your new Calgary office, including the street number and postal code."
+    },
+    "input": 20091,
+    "output": 81,
+    "version": "intake-v1",
+    "text": "Cedar Labs • PO-6183\nPlease send 5 travel chargers to our new Calgary office instead of the address on file. I’ll forward the street number later.",
+    "at": "2026-12-20T06:18:57.019Z",
+    "ms": 4670
+  },
+  "duplicate": {
+    "answer": {
+      "kind": "order",
+      "company": "Forma Design",
+      "items": [
+        {
+          "sku": "HP-710",
+          "quantity": 10
+        }
+      ],
+      "urgency": "normal",
+      "addressChange": true,
+      "reply": "Thanks for following up on PO-4110 for 10 wireless headsets. Could you confirm the complete Portland shipping address so we can verify the details and avoid a duplicate order?"
+    },
+    "input": 20088,
+    "output": 83,
+    "version": "intake-v1",
+    "text": "Forma Design • PO-4110\nSending this again in case the first email did not arrive. Please ship 10 wireless headsets to Portland.",
+    "at": "2026-12-20T06:19:01.770Z",
+    "ms": 4750
+  },
+  "report": {
+    "answer": {
+      "kind": "report",
+      "company": "",
+      "items": [],
+      "urgency": "normal",
+      "addressChange": false,
+      "reply": "Of 30 orders received, 24 were released, 2 are on hold for stock, and 4 await review. Prioritize the one open urgent support case, then review the four pending orders and check stock for the two holds."
+    },
+    "input": 20103,
+    "output": 81,
+    "version": "intake-v1",
+    "text": "Summarize this fictional shift for our operations lead in two sentences. 30 orders received, 24 released, 2 on hold for stock, 4 awaiting review. One urgent support case remains open. Recommend the next step.",
+    "at": "2026-12-20T06:19:06.413Z",
+    "ms": 4644
+  }
+}

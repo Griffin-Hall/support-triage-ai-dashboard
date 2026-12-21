@@ -1,5 +1,7 @@
+import Showcase from './pages/Showcase';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AppShell from './components/AppShell';
+import OrdersPage from './pages/OrdersPage';
 import { AISettingsProvider } from './context/AISettingsContext';
 import { ThemeProvider } from './context/ThemeContext';
 import StatsPage from './pages/StatsPage';
@@ -16,9 +18,11 @@ function App() {
       <ThemeProvider>
         <AISettingsProvider>
           <Routes>
+            <Route path="/showcase" element={<Showcase />} />
             <Route path="/" element={<AppShell />}>
               <Route index element={<TicketListPage />} />
               <Route path="stats" element={<StatsPage />} />
+              <Route path="orders" element={<OrdersPage />} />
               <Route path="tickets/:id" element={<TicketDetailPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

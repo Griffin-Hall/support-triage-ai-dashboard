@@ -1,3 +1,4 @@
+import type { Command, Desk } from '../orders/data';
 import type {
   Ticket,
   PaginatedTickets,
@@ -108,6 +109,8 @@ function normalizeStatsPayload(raw: any): Stats {
 
   return {
     overview: {
+      escalated: toNumber(raw?.overview?.escalated),
+      corrected: toNumber(raw?.overview?.corrected),
       totalTickets: toNumber(raw?.overview?.totalTickets),
       openTickets: toNumber(raw?.overview?.openTickets),
       closedTickets: toNumber(raw?.overview?.closedTickets),
@@ -197,6 +200,10 @@ async function fetchApi<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export const ticketsApi = {
+  create: (data: Pick<Ticket, 'subject' | 'customerName' | 'customerEmail' | 'body'>): Promise<Ticket> =>
+    fetchApi('/tickets', { method: 'POST', body: JSON.stringify(data) }),
+  escalate: (id: string, reason: string | null): Promise<{ escalation: string | null }> =>
+    fetchApi(`/tickets/${id}/escalation`, { method: 'POST', body: JSON.stringify({ reason }) }),
   getAll: (filters: TicketFilters = {}): Promise<PaginatedTickets> => {
     const params = new URLSearchParams();
 
@@ -213,12 +220,15 @@ export const ticketsApi = {
     return fetchApi(`/tickets/${id}`);
   },
 
-  analyze: (id: string): Promise<{ analysis: TicketAIAnalysis; confidence: number }> => {
+  analyze: (id: string): Promise<{ analysis: TicketAIAnalysis; confidence: number | null }> => {
     return fetchApi(`/tickets/${id}/analyze`, { method: 'POST' });
   },
 
-  regenerate: (id: string): Promise<{ analysis: TicketAIAnalysis; confidence: number; regenerated: boolean }> => {
-    return fetchApi(`/tickets/${id}/regenerate`, { method: 'POST' });
+  regenerate: (
+    id: string,
+    localOnly = false
+  ): Promise<{ analysis: TicketAIAnalysis; confidence: number | null; regenerated: boolean }> => {
+    return fetchApi(`/tickets/${id}/regenerate`, { method: 'POST', body: JSON.stringify({ localOnly }) });
   },
 
   reply: (id: string, payload: ReplyPayload): Promise<TicketAIAnalysis> => {
@@ -230,6 +240,28 @@ export const ticketsApi = {
 };
 
 export const statsApi = {
+  classify: (text: string) =>
+    fetchApi<{ tag: string | null; rules: string; evidence: string[] }>('/stats/classify', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+  evaluate: () =>
+    fetchApi<{
+      modelMatches: number;
+      modelErrors: { subject: string; expected: string; model: string | null }[];
+      total: number;
+      matches: number;
+      reviews: number;
+      urgent: number;
+      detected: number;
+      errors: {
+        subject: string;
+        expected: string;
+        predicted: string;
+        priority: string;
+        predictedPriority: string;
+      }[];
+    }>('/stats/evaluation'),
   getAll: (): Promise<Stats> => {
     return fetchApi<any>('/stats').then(normalizeStatsPayload);
   },
@@ -256,4 +288,10 @@ export const aiApi = {
       body: JSON.stringify(provider ? { provider } : {}),
     });
   },
+};
+
+export const orderApi = {
+  get: () => fetchApi<Desk>('/orders'),
+  execute: (command: Command, key: string) =>
+    fetchApi<Desk>('/orders', { method: 'POST', body: JSON.stringify({ ...command, key }) }),
 };

@@ -1,3 +1,4 @@
+import { isDemoModeEnabled } from './demoMode';
 import { PrismaClient } from '@prisma/client';
 import {
   callAiForTicket,
@@ -82,7 +83,7 @@ const EMAIL_DOMAINS = [
   'northpeaklabs.dev',
 ];
 
-const DEMO_TICKET_TEMPLATES: DemoTicketTemplate[] = [
+export const DEMO_TICKET_TEMPLATES: DemoTicketTemplate[] = [
   {
     subject: 'Duplicate charge after plan upgrade',
     body: 'We upgraded from Growth to Scale yesterday and finance now sees two invoices for the same period. Please confirm which invoice is valid and refund the duplicate.',
@@ -404,24 +405,24 @@ function buildSuggestedReply(tag: TagType, customerName: string): string {
   const firstName = customerName.split(' ')[0];
 
   if (tag === Tag.BILLING) {
-    return `Hi ${firstName},\n\nThanks for flagging this billing request. We are validating the account ledger now and will follow up with exact invoice actions shortly.\n\nBest regards,\nSupport Team`;
+    return `Hi ${firstName},\n\nThanks for flagging this billing request. Could you confirm the invoice number and charge date so we can check the account?\n\nBest regards,\nSupport Team`;
   }
 
   if (tag === Tag.TECHNICAL) {
-    return `Hi ${firstName},\n\nThanks for reporting this issue. We have opened an engineering investigation and will share concrete remediation steps after log review.\n\nBest regards,\nSupport Team`;
+    return `Hi ${firstName},\n\nThanks for reporting this issue. Could you share the error message and the steps that led to it?\n\nBest regards,\nSupport Team`;
   }
 
   if (tag === Tag.SALES) {
-    return `Hi ${firstName},\n\nThanks for your interest. We are routing this to our sales team with your requirements so they can provide a tailored proposal.\n\nBest regards,\nSupport Team`;
+    return `Hi ${firstName},\n\nThanks for your interest. How many seats do you need, and when would you like to get started?\n\nBest regards,\nSupport Team`;
   }
 
-  return `Hi ${firstName},\n\nThanks for reaching out. We have captured your request and routed it to the right team for follow-up.\n\nBest regards,\nSupport Team`;
+  return `Hi ${firstName},\n\nThanks for reaching out. Could you share the workspace name so we can look into this?\n\nBest regards,\nSupport Team`;
 }
 
 function buildDemoTicketSeeds(): Array<DemoTicketTemplate & { customerName: string; customerEmail: string; createdOffsetHours: number }> {
   return DEMO_TICKET_TEMPLATES.map((template, index) => {
     const customerName = CUSTOMER_NAMES[index % CUSTOMER_NAMES.length];
-    const createdOffsetHours = 4 + index * 6 + (index % 4) * 3;
+    const createdOffsetHours = 0.08 + ((index * 13) % DEMO_TICKET_TEMPLATES.length) ** 1.65 * 0.39;
 
     return {
       ...template,
@@ -436,27 +437,12 @@ export async function ensureDemoTickets(): Promise<void> {
   const prisma = new PrismaClient();
   const hourMs = 60 * 60 * 1000;
   const now = new Date();
-  const expectedDemoCount = DEMO_TICKET_TEMPLATES.length;
+
 
   try {
-    if (process.env.AUTO_SEED_DEMO_TICKETS === 'false') {
-      return;
-    }
-
-    const forceReseed = boolEnv(process.env.FORCE_RESEED_DEMO_TICKETS);
-    const existingCount = await prisma.ticket.count();
-    const existingClosedCount = existingCount > 0 ? await prisma.ticket.count({ where: { status: 'CLOSED' } }) : 0;
-    const needsUpgradeReseed =
-      existingCount > 0 && (existingCount < expectedDemoCount || existingClosedCount > 0);
-
-    if (existingCount > 0 && !forceReseed && !needsUpgradeReseed) {
-      return;
-    }
-
-    if ((forceReseed || needsUpgradeReseed) && existingCount > 0) {
-      await prisma.ticketAIAnalysis.deleteMany();
-      await prisma.ticket.deleteMany();
-    }
+    if (!isDemoModeEnabled() || (process.env.AUTO_SEED_DEMO_TICKETS !== undefined && !boolEnv(process.env.AUTO_SEED_DEMO_TICKETS))) return;
+    // Startup must never replace existing support history.
+    if (await prisma.ticket.count()) return;
 
     const demoTickets = buildDemoTicketSeeds();
 

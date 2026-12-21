@@ -1,3 +1,4 @@
+import type { Ticket, TicketAIAnalysis } from '@prisma/client';
 import type { Request } from 'express';
 import { normalizePriority, normalizeTag } from './queueRouting';
 
@@ -24,6 +25,7 @@ export type DemoTicketClosure = {
 };
 
 type DemoSessionState = {
+  tickets: Map<string, SessionTicket>;
   lastSeenAt: number;
   closures: Map<string, DemoTicketClosure>;
 };
@@ -59,6 +61,7 @@ function touchSession(sessionId: string): DemoSessionState {
   }
 
   const created: DemoSessionState = {
+    tickets: new Map(),
     lastSeenAt: now,
     closures: new Map<string, DemoTicketClosure>(),
   };
@@ -112,4 +115,18 @@ export function isDemoTicketClosed(sessionId: string, ticketId: string): boolean
 export function getClosedTicketIdsForSession(sessionId: string): Set<string> {
   const session = touchSession(sessionId);
   return new Set(session.closures.keys());
+}
+
+type SessionTicket = Ticket & { aiAnalysis: TicketAIAnalysis | null };
+
+export function sessionTickets(sessionId: string) {
+  return touchSession(sessionId).tickets;
+}
+
+// Overlay new tickets and edits without mutating another visitor's queue.
+export function visibleTickets(tickets: SessionTicket[], sessionId: string | null) {
+  if (!sessionId) return tickets;
+  const merged = new Map(tickets.map((t) => [t.id, t]));
+  sessionTickets(sessionId).forEach((ticket, id) => merged.set(id, ticket));
+  return [...merged.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 }

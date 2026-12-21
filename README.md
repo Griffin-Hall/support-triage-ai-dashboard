@@ -1,133 +1,75 @@
-# Customer Support / AI Triage Dashboard
+# Triage · AI order intake with a human in the loop
 
-A professional full-stack portfolio project demonstrating a customer support console with AI-assisted ticket triage.
+**AI reads incoming customer emails and drafts the order. A person approves it. The system blocks costly mistakes.**
 
-## Overview
+![Codex extracts an order from an email, the stock check places it on hold, and the operator approves](docs/demo.gif)
 
-This application simulates a real-world customer support system where AI helps agents by:
-- Auto-tagging tickets (billing, technical, sales, misc)
-- Suggesting priority levels (low, medium, high, urgent)
-- Drafting first-response messages
+**[Try the live demo →](https://griffin-hall.github.io/support-triage-ai-dashboard/)** It runs in the browser with recorded Codex responses and needs no account.
 
-## Tech Stack
+## What it shows
 
-| Layer | Technology |
-|-------|------------|
-| Frontend | React + TypeScript + Vite + Tailwind CSS |
-| Backend | Node.js + Express + TypeScript |
-| Database | SQLite + Prisma ORM |
-| AI | Deterministic rules (easily swappable for OpenAI/Kimi) |
+- **The AI drafts and a person decides.** Codex turns a free-form email into a typed order: account, SKUs, quantities, an address-change flag and a reply draft. Nothing reaches inventory until a person approves it.
+- **Guardrails catch what the AI gets wrong.** Answers must match a strict schema with known accounts and SKUs only. The order desk compares model drafts with a local parser and flags any disagreement. Stock checks are transactional, a double-submitted request only counts once, and an inquiry about an existing purchase order is matched to it instead of creating a second order.
+- **It's measured.** On 40 hand-labeled emails, Codex got 37 fully right, compared with 16 for the rule-based parser. That includes every number-word, correction and prompt-injection case. The parser silently let an injected "999 Thunderbolt docks" through, while Codex ignored it. Codex's one unflagged mistake turned a "quote only, don't order" email into a 50-headset draft. A person still has to approve that draft, which is why the review step exists. [Full benchmark →](docs/extraction-benchmark.md)
+- **It keeps working during an AI outage.** If the provider fails or times out, intake falls back to the local parser and says so.
 
-## Project Structure
+## Try these scenarios
 
+| Scenario | What happens |
+|---|---|
+| **Stock shortage** | 14 monitor arms requested, 6 in stock. The order goes on hold; restock, retry and release it. |
+| **Address change** | The customer moved. The order waits for a confirmed destination before shipping. |
+| **Duplicate order** | "Did PO-4110 come through?" matches the existing order instead of creating a second one. |
+| **Urgent escalation** | A checkout outage is routed to support as urgent, with a callback offered instead of a retry. |
+| **Provider outage** | Codex is unavailable; the local parser takes over and the run is labeled as a fallback. |
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Customer email] --> B[AI extraction<br/>strict JSON schema]
+  A --> L[Local parser]
+  B --> C{Cross-check}
+  L --> C
+  C --> D[Human review]
+  D --> E[Transactional stock check]
+  E -->|Short| F[Hold → restock → retry]
+  F --> E
+  E -->|Reserved| G[Release once]
+  B -. outage .-> L
 ```
-AI-Application-Portfolio/
-├── backend/           # Express API + Prisma
-│   ├── prisma/        # Schema + seed script
-│   └── src/
-│       ├── ai/        # AI triage wrapper
-│       └── routes/    # API endpoints
-└── frontend/          # React + Vite app
-    └── src/
-        ├── components/
-        ├── pages/
-        └── api/
-```
 
-## Quick Start
+**Stack:** React + TypeScript + Vite · Express + Prisma + PostgreSQL · Codex CLI (ChatGPT sign-in) with a JSON output schema · Node test runner.
 
-### 1. Backend Setup
+## Repository tour
+
+| Path | What's there |
+|---|---|
+| `backend/src/codexStudio.ts` | Locked-down Codex call: loopback only, read-only sandbox, no shell or web, schema-validated output |
+| `backend/src/routes/orders.ts` | Order desk API: idempotent requests, per-workspace locking, no lock held during inference |
+| `backend/src/orderDomain.ts` | Stock reservation, holds and release rules |
+| `backend/src/extractionCases.ts`, `backend/scripts/extraction-benchmark.cjs` | Labeled benchmark cases and scorer |
+| `frontend/src/studio/` | The public replay demo |
+
+The earlier support-ticket triage dashboard (queues, escalations, stats) is still in the repo. See [running locally](docs/running-locally.md).
+
+## Run it
 
 ```bash
-cd backend
-npm install
-
-# Generate Prisma client and run migrations
-npm run db:generate
-npm run db:migrate
-
-# Seed with realistic demo tickets (~50 open tickets)
-npm run db:seed
-
-# Start dev server
-npm run dev
+npm --prefix frontend ci
+npm --prefix frontend run dev          # replay demo at http://localhost:5173/studio/
 ```
 
-The backend will run on http://localhost:3001
+To run with live Codex, the order desk and PostgreSQL, or to re-run the benchmark, see [docs/running-locally.md](docs/running-locally.md).
 
-### 2. Frontend Setup
+## Limitations
 
-```bash
-cd frontend
-npm install
-
-# Start dev server
-npm run dev
-```
-
-The frontend will run on http://localhost:5173
-
-## Features
-
-### Dashboard
-- Overview stats (total tickets, open/closed, AI analyzed)
-- Queue/category mix aligned to primary routing rules
-- AI suggestion acceptance rate
-- Sidebar queue counters and category cards sourced from the same aggregation logic
-
-### Ticket List
-- Paginated table view
-- Filters: tag, priority, status, search
-- Quick view of AI analysis status
-- Closed Tickets nested category filtering (All, Billing, Technical, Sales, Misc)
-
-### Ticket Detail
-- Full ticket view with customer info
-- AI analysis panel with suggested tags/priority
-- AI-generated reply suggestion
-- Edit and submit final reply
-- Track AI suggestion acceptance
-- Side-panel classification controls (including Regenerate Classification)
-
-### Demo Mode
-- New browser sessions start with all seeded tickets open.
-- Ticket closes are session-scoped demo state (not persisted across visitors).
-- Stats includes a deterministic 67-day synthetic backfill for created/closed chart trends.
-- Theme preference (light/dark) is persisted locally per user.
-
-### AI Triage
-The AI module (`backend/src/ai/triage.ts`) uses keyword-based rules for now. To switch to a real AI provider like OpenAI:
-
-1. Install the provider SDK: `npm install openai`
-2. Replace the `callAiForTicket` function implementation
-3. Keep the same interface: `(ticket) => Promise<{tag, priority, suggestedReply, confidence}>`
-
-See the commented example in `triage.ts` for OpenAI integration.
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/health` | Health check |
-| GET | `/tickets` | List tickets (paginated, filtered) |
-| GET | `/tickets/:id` | Get single ticket |
-| POST | `/tickets/:id/analyze` | Run AI triage |
-| POST | `/tickets/:id/reply` | Submit reply |
-| GET | `/stats` | Get dashboard stats |
-
-## Environment Variables
-
-### Backend (.env)
-```
-DATABASE_URL="file:./dev.db"
-PORT=3001
-FRONTEND_URL=http://localhost:5173
-```
-
-### Frontend
-Uses Vite's built-in proxy (configured in `vite.config.ts`) to forward `/api` to the backend.
-
+- All customers, products and emails are fictional. It doesn't read a real mailbox, send email or ship anything.
+- The benchmark is 40 cases written by the author to probe known failure modes. It's not a random sample, and small differences are noise.
+- The public demo replays recorded Codex responses. Live mode runs only on a trusted local machine.
+- Duplicate detection in the demo checks one seeded purchase order.
+- The API has no authentication and isn't meant to be deployed publicly as-is.
 
 ## License
 
-MIT - Built for portfolio and educational purposes.
+MIT

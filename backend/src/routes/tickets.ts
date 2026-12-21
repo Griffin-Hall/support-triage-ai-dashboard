@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { visibleTickets, sessionTickets } from '../demoSessionState';
 import { Router, type Request } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
@@ -47,11 +49,13 @@ const ticketQuerySchema = z.object({
   tag: z.string().optional(),
   priority: z.string().optional(),
   status: z.string().optional(),
-  search: z.string().optional(),
+  search: z.string().trim().optional(),
+  escalated: z.literal('true').optional(),
+  sort: z.enum(['newest', 'oldest']).default('newest'),
 });
 
 const replySchema = z.object({
-  finalReply: z.string().min(1),
+  finalReply: z.string().trim().min(1).max(20000),
   acceptedAiSuggestion: z.boolean().optional(),
   aiTag: tagEnum.optional(),
   aiPriority: priorityEnum.optional(),
@@ -116,6 +120,8 @@ function mergeAnalysisWithDemoClosure(analysis: any, ticketId: string, closure: 
 
   return {
     ...analysis,
+    originalTag: analysis.aiTag,
+    originalPriority: analysis.aiPriority,
     aiTag: closure.aiTag,
     aiPriority: closure.aiPriority,
     acceptedByAgent: closure.acceptedAiSuggestion,
@@ -136,7 +142,9 @@ function toPublicAnalysis(analysis: any, status: string = 'OPEN') {
     ...analysis,
     aiTag: normalizedTag,
     aiPriority: normalizedPriority,
-    needsReview: isNeedsReviewClassification(normalizedTag, analysis.aiProvider),
+    needsReview:
+      isNeedsReviewClassification(normalizedTag, analysis.aiProvider) ||
+      !!analysis.aiModel?.endsWith('(Needs review)'),
     queue: routeTicketQueue(normalizedTag, normalizedPriority, status),
   };
 }
@@ -168,10 +176,10 @@ function ticketMatchesSearch(ticket: any, search: string | undefined): boolean {
     return true;
   }
 
-  return [ticket.subject, ticket.body, ticket.customerName].some((field) =>
+  return [ticket.subject, ticket.body, ticket.customerName, ticket.customerEmail, ticket.id].some((field) =>
     String(field || '')
       .toLowerCase()
-      .includes(needle),
+      .includes(needle)
   );
 }
 
@@ -334,9 +342,91 @@ async function resolveAiProvider(): Promise<{
   };
 }
 
+const intakeSchema = z.object({
+  subject: z.string().trim().min(1).max(180),
+  customerName: z.string().trim().min(1).max(100),
+  customerEmail: z.string().trim().email().max(254),
+  body: z.string().trim().min(1).max(10000),
+});
+
+async function findTicket(id: string, session: string | null) {
+  return (
+    (session && sessionTickets(session).get(id)) ||
+    prisma.ticket.findUnique({
+      where: { id },
+      include: { aiAnalysis: true },
+    })
+  );
+}
+
+router.post('/', async (req, res) => {
+  const parsed = intakeSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Check the customer, email, subject and message.' });
+  try {
+    const session = isDemoModeEnabled() ? getDemoSessionId(req) : null;
+    if (session && sessionTickets(session).size >= 150)
+      return res.status(429).json({ error: 'Session ticket limit reached.' });
+    const id = randomUUID();
+    // Intake is local. Remote model calls require explicit agent action.
+    const result = await callAiForTicket({ id, ...parsed.data }, null);
+    const now = new Date();
+    const aiAnalysis = {
+      id: randomUUID(),
+      aiTag: result.tag,
+      aiPriority: result.priority,
+      aiModel: result.needsReview ? result.model + ' (Needs review)' : result.model,
+      aiProvider: result.provider,
+      aiSuggestedReply: result.suggestedReply,
+      acceptedByAgent: null,
+      finalReply: null,
+      originalTag: null,
+      originalPriority: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const data = { id, ...parsed.data, createdAt: now, updatedAt: now, status: 'OPEN', escalation: null };
+    if (session) {
+      const ticket = { ...data, aiAnalysis: { ...aiAnalysis, ticketId: id } };
+      sessionTickets(session).set(id, ticket);
+      return res.status(201).json(toPublicTicket(ticket));
+    }
+    const ticket = await prisma.ticket.create({
+      data: { ...data, aiAnalysis: { create: aiAnalysis } },
+      include: { aiAnalysis: true },
+    });
+    return res.status(201).json(toPublicTicket(ticket));
+  } catch {
+    return res.status(500).json({ error: 'Ticket could not be created.' });
+  }
+});
+
+router.post('/:id/escalation', async (req, res) => {
+  const parsed = z.object({ reason: z.string().trim().min(1).max(500).nullable() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Give a reason up to 500 characters.' });
+  const { id } = req.params;
+  const escalation = parsed.data.reason;
+  try {
+    const session = isDemoModeEnabled() ? getDemoSessionId(req) : null;
+    const ticket = await findTicket(id, session);
+    if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+    if (ticket.status === 'CLOSED' || (session && isDemoTicketClosed(session, id)))
+      return res.status(409).json({ error: 'Ticket is closed.' });
+    if (session) sessionTickets(session).set(id, { ...ticket, escalation, updatedAt: new Date() });
+    else {
+      const update = await prisma.ticket.updateMany({ where: { id, status: 'OPEN' }, data: { escalation } });
+      if (!update.count) return res.status(409).json({ error: 'Ticket is closed.' });
+    }
+    return res.json({ escalation });
+  } catch {
+    return res.status(500).json({ error: 'Could not update escalation.' });
+  }
+});
+
 router.get('/', async (req, res) => {
   try {
-    const { page, limit, queue, tag, priority, status, search } = ticketQuerySchema.parse(req.query);
+    const { page, limit, queue, tag, priority, status, search, escalated, sort } = ticketQuerySchema.parse(
+      req.query
+    );
     const skip = (page - 1) * limit;
     const demoMode = isDemoModeEnabled();
     const demoSessionId = demoMode ? getDemoSessionId(req) : null;
@@ -349,7 +439,7 @@ router.get('/', async (req, res) => {
         orderBy: { createdAt: 'desc' },
       });
 
-      let tickets = baseTickets.map((ticket) => {
+      let tickets = visibleTickets(baseTickets, demoSessionId).map((ticket) => {
         const closure = getDemoTicketClosure(demoSessionId, ticket.id);
         return toPublicTicket(ticket, closure);
       });
@@ -372,6 +462,8 @@ router.get('/', async (req, res) => {
         tickets = tickets.filter((ticket) => normalizePriority(ticket.aiAnalysis?.aiPriority) === priority);
       }
 
+      if (escalated) tickets = tickets.filter((ticket) => ticket.escalation && ticket.status === 'OPEN');
+      if (sort === 'oldest') tickets.reverse();
       const total = tickets.length;
       const pagedTickets = tickets.slice(skip, skip + limit);
 
@@ -388,6 +480,7 @@ router.get('/', async (req, res) => {
 
     const where: any = {};
     const andFilters: any[] = [];
+    if (escalated) andFilters.push({ status: 'OPEN', escalation: { not: null } });
 
     if (status && statusValues.includes(status as (typeof statusValues)[number])) {
       where.status = status;
@@ -397,6 +490,8 @@ router.get('/', async (req, res) => {
       where.OR = [
         { subject: { contains: search, mode: 'insensitive' } },
         { body: { contains: search, mode: 'insensitive' } },
+        { customerEmail: { contains: search, mode: 'insensitive' } },
+        { id: { contains: search, mode: 'insensitive' } },
         { customerName: { contains: search, mode: 'insensitive' } },
       ];
     }
@@ -433,7 +528,7 @@ router.get('/', async (req, res) => {
         include: {
           aiAnalysis: true,
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: sort === 'oldest' ? 'asc' : 'desc' },
         skip,
         take: limit,
       }),
@@ -461,13 +556,7 @@ router.get('/:id', async (req, res) => {
     const demoMode = isDemoModeEnabled();
     const demoSessionId = demoMode ? getDemoSessionId(req) : null;
 
-    const ticket = await prisma.ticket.findUnique({
-      where: { id },
-      include: {
-        aiAnalysis: true,
-      },
-    });
-
+    const ticket = await findTicket(id, demoSessionId);
     if (!ticket) {
       return res.status(404).json({ error: 'Ticket not found' });
     }
@@ -480,13 +569,13 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-router.post('/:id/analyze', async (req, res) => {
+router.post(['/:id/analyze', '/:id/regenerate'], async (req, res) => {
   try {
     const { id } = req.params;
     const demoMode = isDemoModeEnabled();
     const demoSessionId = demoMode ? getDemoSessionId(req) : null;
 
-    const ticket = await prisma.ticket.findUnique({ where: { id } });
+    const ticket = await findTicket(id, demoSessionId);
 
     if (!ticket) {
       return res.status(404).json({ error: 'Ticket not found' });
@@ -501,18 +590,19 @@ router.post('/:id/analyze', async (req, res) => {
       });
     }
 
-    const existingAnalysis = await prisma.ticketAIAnalysis.findUnique({
-      where: { ticketId: id },
-    });
+    const existingAnalysis = ticket.aiAnalysis;
 
-    if (existingAnalysis) {
+    if (existingAnalysis && req.path.endsWith('/analyze')) {
       return res.status(409).json({
         error: 'Analysis already exists for this ticket',
         analysis: toPublicAnalysis(existingAnalysis),
       });
     }
 
-    const providerConfig = await resolveAiProvider();
+    const providerConfig =
+      req.body?.localOnly === true
+        ? { provider: null, apiKey: null, usedFallback: true }
+        : await resolveAiProvider();
     const shouldRateLimit = providerConfig.provider === AIProvider.OPENAI && !!providerConfig.apiKey;
 
     if (shouldRateLimit) {
@@ -539,121 +629,45 @@ router.post('/:id/analyze', async (req, res) => {
         customerName: ticket.customerName,
       },
       providerConfig.provider,
-      { apiKey: providerConfig.apiKey ?? undefined },
+      { apiKey: providerConfig.apiKey ?? undefined }
     );
 
-    const analysis = await prisma.ticketAIAnalysis.create({
-      data: {
-        ticketId: id,
-        aiTag: aiResult.tag,
-        aiPriority: aiResult.priority,
-        aiSuggestedReply: aiResult.suggestedReply,
-        aiProvider: aiResult.provider,
-        aiModel: aiResult.needsReview ? `${aiResult.model} (Needs review)` : aiResult.model,
-        acceptedByAgent: null,
-        finalReply: null,
-      },
+    const fields = {
+      aiTag: aiResult.tag,
+      aiPriority: aiResult.priority,
+      aiSuggestedReply: aiResult.suggestedReply,
+      aiProvider: aiResult.provider,
+      aiModel: aiResult.needsReview ? aiResult.model + ' (Needs review)' : aiResult.model,
+      createdAt: new Date(),
+      originalTag: null,
+      originalPriority: null,
+      acceptedByAgent: null,
+      finalReply: null,
+    };
+    if (demoSessionId) {
+      if (isDemoTicketClosed(demoSessionId, id)) return res.status(409).json({ error: 'Ticket is closed.' });
+      const current = sessionTickets(demoSessionId).get(id) || ticket;
+      const analysis = { ...fields, id: randomUUID(), ticketId: id, updatedAt: new Date() };
+      sessionTickets(demoSessionId).set(id, { ...current, aiAnalysis: analysis });
+      return res
+        .status(existingAnalysis ? 200 : 201)
+        .json({
+          analysis: toPublicAnalysis(analysis),
+          regenerated: !!existingAnalysis,
+          usedFallback: aiResult.usedFallback,
+          confidence: aiResult.confidence,
+          queue: routeTicketQueue(fields.aiTag, fields.aiPriority),
+        });
+    }
+    const updated = await prisma.ticket.update({
+      where: { id, status: 'OPEN' },
+      data: { aiAnalysis: { upsert: { create: fields, update: fields } } },
+      include: { aiAnalysis: true },
     });
-
+    const analysis = updated.aiAnalysis;
     const queue = routeTicketQueue(aiResult.tag, aiResult.priority);
 
-    res.status(201).json({
-      analysis: toPublicAnalysis(analysis),
-      confidence: aiResult.confidence,
-      usedFallback: providerConfig.usedFallback || aiResult.usedFallback,
-      queue,
-    });
-  } catch (error) {
-    console.error('Error analyzing ticket:', error);
-    res.status(500).json({ error: 'Failed to analyze ticket' });
-  }
-});
-
-router.post('/:id/regenerate', async (req, res) => {
-  try {
-    const { id } = req.params;
-    const demoMode = isDemoModeEnabled();
-    const demoSessionId = demoMode ? getDemoSessionId(req) : null;
-
-    const ticket = await prisma.ticket.findUnique({ where: { id } });
-
-    if (!ticket) {
-      return res.status(404).json({ error: 'Ticket not found' });
-    }
-
-    const closedInSession = demoSessionId ? isDemoTicketClosed(demoSessionId, ticket.id) : false;
-
-    if (ticket.status === 'CLOSED' || closedInSession) {
-      return res.status(409).json({
-        error: 'Closed tickets cannot be regenerated.',
-        code: 'TICKET_CLOSED',
-      });
-    }
-
-    const providerConfig = await resolveAiProvider();
-    const shouldRateLimit = providerConfig.provider === AIProvider.OPENAI && !!providerConfig.apiKey;
-
-    if (shouldRateLimit) {
-      const quota = consumeAiQuota(req);
-
-      if (!quota.allowed) {
-        res.setHeader('Retry-After', String(quota.retryAfterSeconds));
-        return res.status(429).json({
-          error: `Demo AI rate limit reached. You can send up to ${DEMO_LIMIT_PER_HOUR} requests per hour.`,
-          code: 'AI_RATE_LIMIT_EXCEEDED',
-          retryAfterSeconds: quota.retryAfterSeconds,
-        });
-      }
-
-      res.setHeader('X-RateLimit-Limit', String(DEMO_LIMIT_PER_HOUR));
-      res.setHeader('X-RateLimit-Remaining', String(quota.remaining));
-    }
-
-    const aiResult = await callAiForTicket(
-      {
-        id: ticket.id,
-        subject: ticket.subject,
-        body: ticket.body,
-        customerName: ticket.customerName,
-      },
-      providerConfig.provider,
-      { apiKey: providerConfig.apiKey ?? undefined },
-    );
-
-    const existingAnalysis = await prisma.ticketAIAnalysis.findUnique({
-      where: { ticketId: id },
-    });
-
-    const analysis = existingAnalysis
-      ? await prisma.ticketAIAnalysis.update({
-          where: { ticketId: id },
-          data: {
-            aiTag: aiResult.tag,
-            aiPriority: aiResult.priority,
-            aiSuggestedReply: aiResult.suggestedReply,
-            aiProvider: aiResult.provider,
-            aiModel: aiResult.needsReview ? `${aiResult.model} (Needs review)` : aiResult.model,
-            createdAt: new Date(),
-            acceptedByAgent: null,
-            finalReply: null,
-          },
-        })
-      : await prisma.ticketAIAnalysis.create({
-          data: {
-            ticketId: id,
-            aiTag: aiResult.tag,
-            aiPriority: aiResult.priority,
-            aiSuggestedReply: aiResult.suggestedReply,
-            aiProvider: aiResult.provider,
-            aiModel: aiResult.needsReview ? `${aiResult.model} (Needs review)` : aiResult.model,
-            acceptedByAgent: null,
-            finalReply: null,
-          },
-        });
-
-    const queue = routeTicketQueue(aiResult.tag, aiResult.priority);
-
-    res.json({
+    res.status(existingAnalysis ? 200 : 201).json({
       analysis: toPublicAnalysis(analysis),
       confidence: aiResult.confidence,
       regenerated: !!existingAnalysis,
@@ -661,7 +675,7 @@ router.post('/:id/regenerate', async (req, res) => {
       queue,
     });
   } catch (error) {
-    console.error('Error regenerating analysis:', error);
+    console.error('Could not regenerate analysis.');
     res.status(500).json({ error: 'Failed to regenerate AI output' });
   }
 });
@@ -673,7 +687,7 @@ router.post('/:id/reply', async (req, res) => {
     const demoMode = isDemoModeEnabled();
     const demoSessionId = demoMode ? getDemoSessionId(req) : null;
 
-    const ticket = await prisma.ticket.findUnique({ where: { id } });
+    const ticket = await findTicket(id, demoSessionId);
 
     if (!ticket) {
       return res.status(404).json({ error: 'Ticket not found' });
@@ -688,9 +702,7 @@ router.post('/:id/reply', async (req, res) => {
       });
     }
 
-    const existingAnalysis = await prisma.ticketAIAnalysis.findUnique({
-      where: { ticketId: id },
-    });
+    const existingAnalysis = ticket.aiAnalysis;
 
     if (demoMode && demoSessionId) {
       if (!existingAnalysis && (!aiTag || !aiPriority)) {
@@ -705,7 +717,7 @@ router.post('/:id/reply', async (req, res) => {
       const closure = markDemoTicketClosed(demoSessionId, {
         ticketId: id,
         finalReply: finalReply.trim(),
-        acceptedAiSuggestion: acceptedAiSuggestion ?? false,
+        acceptedAiSuggestion: !!acceptedAiSuggestion && existingAnalysis?.aiSuggestedReply.trim() === finalReply,
         aiTag: resolvedTag,
         aiPriority: resolvedPriority,
       });
@@ -714,48 +726,37 @@ router.post('/:id/reply', async (req, res) => {
       return res.json(toPublicAnalysis(analysisForResponse, 'CLOSED'));
     }
 
-    let updatedAnalysis: any;
-
-    if (existingAnalysis) {
-      updatedAnalysis = await prisma.ticketAIAnalysis.update({
+    if (!existingAnalysis && (!aiTag || !aiPriority)) {
+      return res.status(400).json({ error: 'Manual replies require a category and priority.' });
+    }
+    const updatedAnalysis = await prisma.$transaction(async (tx) => {
+      const closed = await tx.ticket.updateMany({ where: { id, status: 'OPEN' }, data: { status: 'CLOSED' } });
+      if (!closed.count) return null;
+      const original = await tx.ticketAIAnalysis.findUnique({ where: { ticketId: id } });
+      const fields = {
+        aiTag: aiTag ?? normalizeTag(original?.aiTag),
+        aiPriority: aiPriority ?? normalizePriority(original?.aiPriority),
+        finalReply,
+      };
+      if (!original)
+        return tx.ticketAIAnalysis.create({
+          data: { ...fields, ticketId: id, aiSuggestedReply: '', aiProvider: 'MANUAL', aiModel: 'Manual Agent' },
+        });
+      return tx.ticketAIAnalysis.update({
         where: { ticketId: id },
         data: {
-          finalReply,
-          acceptedByAgent: acceptedAiSuggestion ?? false,
-          aiTag: aiTag ?? normalizeTag(existingAnalysis.aiTag),
-          aiPriority: aiPriority ?? normalizePriority(existingAnalysis.aiPriority),
+          ...fields,
+          originalTag: original.aiTag,
+          originalPriority: original.aiPriority,
+          acceptedByAgent: !!acceptedAiSuggestion && original.aiSuggestedReply.trim() === finalReply,
         },
       });
-    } else {
-      if (!aiTag || !aiPriority) {
-        return res.status(400).json({
-          error: 'Manual replies require tag and priority when no AI analysis exists.',
-          code: 'MANUAL_TAGS_REQUIRED',
-        });
-      }
-
-      updatedAnalysis = await prisma.ticketAIAnalysis.create({
-        data: {
-          ticketId: id,
-          aiTag,
-          aiPriority,
-          aiSuggestedReply: '',
-          aiProvider: 'MANUAL',
-          aiModel: 'Manual Agent',
-          acceptedByAgent: acceptedAiSuggestion ?? false,
-          finalReply,
-        },
-      });
-    }
-
-    await prisma.ticket.update({
-      where: { id },
-      data: { status: 'CLOSED' },
     });
+    if (!updatedAnalysis) return res.status(409).json({ error: 'Ticket is already closed.' });
 
     res.json(toPublicAnalysis(updatedAnalysis, 'CLOSED'));
   } catch (error) {
-    console.error('Error submitting reply:', error);
+    if (!(error instanceof z.ZodError)) console.error('Could not save ticket reply.');
 
     if (error instanceof z.ZodError) {
       return res.status(400).json({

@@ -1,9 +1,16 @@
+import { compareMessage, evaluateRules } from '../evaluation';
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { Priority, Tag } from '../ai/triage';
 import { isDemoModeEnabled } from '../demoMode';
-import { getDemoSessionId, getDemoTicketClosure } from '../demoSessionState';
-import { normalizePriority, normalizeTag, routeTicketQueue, TicketQueue, type TicketQueueType } from '../queueRouting';
+import { visibleTickets, getDemoSessionId, getDemoTicketClosure } from '../demoSessionState';
+import {
+  normalizePriority,
+  normalizeTag,
+  routeTicketQueue,
+  TicketQueue,
+  type TicketQueueType,
+} from '../queueRouting';
 
 const prisma = new PrismaClient();
 const router = Router();
@@ -14,8 +21,8 @@ const DEMO_CLOSED_AVERAGE = 17;
 const DEMO_CREATED_SPREAD = 5;
 const DEMO_CLOSED_SPREAD = 4;
 
-type PriorityType = typeof Priority[keyof typeof Priority];
-type TagType = typeof Tag[keyof typeof Tag];
+type PriorityType = (typeof Priority)[keyof typeof Priority];
+type TagType = (typeof Tag)[keyof typeof Tag];
 
 type TicketSnapshot = {
   id: string;
@@ -23,6 +30,8 @@ type TicketSnapshot = {
   createdAt: Date;
   updatedAt: Date;
   hasAnalysis: boolean;
+  escalation: string | null;
+  corrected: boolean;
   aiTag: string | null;
   aiPriority: string | null;
   aiSuggestedReply: string;
@@ -92,7 +101,7 @@ function buildSyntheticDailySeries(dateWindow: string[]) {
     const created = clamp(
       DEMO_CREATED_AVERAGE + deterministicOffset(`created-${dateKey}`, DEMO_CREATED_SPREAD) + weekdayCreatedDrift,
       11,
-      33,
+      33
     );
     const rawClosed =
       DEMO_CLOSED_AVERAGE + deterministicOffset(`closed-${dateKey}`, DEMO_CLOSED_SPREAD) + weekdayClosedDrift;
@@ -150,6 +159,12 @@ function toTicketSnapshot(ticket: any, demoSessionId: string | null): TicketSnap
 
   return {
     id: ticket.id,
+    escalation: ticket.escalation,
+    corrected:
+      effectiveStatus === 'CLOSED' &&
+      !!ticket.aiAnalysis &&
+      (aiTag !== (ticket.aiAnalysis.originalTag ?? ticket.aiAnalysis.aiTag) ||
+        aiPriority !== (ticket.aiAnalysis.originalPriority ?? ticket.aiAnalysis.aiPriority)),
     status: effectiveStatus,
     createdAt: ticket.createdAt,
     updatedAt,
@@ -184,7 +199,9 @@ router.get('/', async (req, res) => {
       },
     });
 
-    const tickets = rawTickets.map((ticket) => toTicketSnapshot(ticket, demoSessionId));
+    const tickets = visibleTickets(rawTickets, demoSessionId).map((ticket) =>
+      toTicketSnapshot(ticket, demoSessionId)
+    );
 
     const totalTickets = tickets.length;
     const openTickets = tickets.filter((ticket) => ticket.status === 'OPEN').length;
@@ -193,32 +210,36 @@ router.get('/', async (req, res) => {
     const pendingAnalysis = totalTickets - ticketsWithAnalysis;
 
     const closedLast7Days = tickets.filter(
-      (ticket) => ticket.status === 'CLOSED' && ticket.updatedAt >= last7DaysStart,
+      (ticket) => ticket.status === 'CLOSED' && ticket.updatedAt >= last7DaysStart
     ).length;
     const closedLast30Days = tickets.filter(
-      (ticket) => ticket.status === 'CLOSED' && ticket.updatedAt >= last30DaysStart,
+      (ticket) => ticket.status === 'CLOSED' && ticket.updatedAt >= last30DaysStart
     ).length;
 
     const aiDraftsCreated = tickets.filter(
-      (ticket) => ticket.hasAnalysis && ticket.aiSuggestedReply.trim().length > 0,
+      (ticket) => ticket.hasAnalysis && ticket.aiSuggestedReply.trim().length > 0
     ).length;
     const aiDraftsCreatedLast7Days = tickets.filter(
       (ticket) =>
         ticket.hasAnalysis &&
         ticket.aiSuggestedReply.trim().length > 0 &&
         !!ticket.aiAnalysisCreatedAt &&
-        ticket.aiAnalysisCreatedAt >= last7DaysStart,
+        ticket.aiAnalysisCreatedAt >= last7DaysStart
     ).length;
     const aiDraftsCreatedLast30Days = tickets.filter(
       (ticket) =>
         ticket.hasAnalysis &&
         ticket.aiSuggestedReply.trim().length > 0 &&
         !!ticket.aiAnalysisCreatedAt &&
-        ticket.aiAnalysisCreatedAt >= last30DaysStart,
+        ticket.aiAnalysisCreatedAt >= last30DaysStart
     ).length;
 
-    const decidedAnalyses = tickets.filter((ticket) => ticket.hasAnalysis && ticket.acceptedByAgent !== null).length;
-    const acceptedAnalyses = tickets.filter((ticket) => ticket.hasAnalysis && ticket.acceptedByAgent === true).length;
+    const decidedAnalyses = tickets.filter(
+      (ticket) => ticket.aiSuggestedReply.trim() && ticket.acceptedByAgent !== null
+    ).length;
+    const acceptedAnalyses = tickets.filter(
+      (ticket) => ticket.aiSuggestedReply.trim() && ticket.acceptedByAgent === true
+    ).length;
     const acceptanceRate = decidedAnalyses > 0 ? Math.round((acceptedAnalyses / decidedAnalyses) * 100) : 0;
 
     const queueCounts: Record<TicketQueueType, number> = {
@@ -285,6 +306,8 @@ router.get('/', async (req, res) => {
 
     res.json({
       overview: {
+        escalated: tickets.filter((t) => t.status === 'OPEN' && t.escalation).length,
+        corrected: tickets.filter((t) => t.corrected).length,
         totalTickets,
         openTickets,
         closedTickets,
@@ -329,6 +352,15 @@ router.get('/', async (req, res) => {
     console.error('Error fetching stats:', error);
     res.status(500).json({ error: 'Failed to fetch statistics' });
   }
+});
+
+const comparison = evaluateRules();
+router.get('/evaluation', (_req, res) => res.json(comparison));
+router.post('/classify', (req, res) => {
+  const text = req.body?.text;
+  if (typeof text !== 'string' || !text.trim() || text.length > 2000)
+    return res.status(400).json({ error: 'Enter a message up to 2,000 characters.' });
+  return res.json(compareMessage(text.trim()));
 });
 
 export default router;

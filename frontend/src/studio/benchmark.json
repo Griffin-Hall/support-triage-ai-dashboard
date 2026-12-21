@@ -1,0 +1,315 @@
+{
+  "matches": 33,
+  "modelMatches": 27,
+  "total": 50,
+  "urgent": 3,
+  "detected": 3,
+  "errors": [
+    {
+      "subject": "Duplicate charge after plan upgrade",
+      "model": "BILLING",
+      "expected": "BILLING",
+      "predicted": "BILLING",
+      "priority": "HIGH",
+      "predictedPriority": "MEDIUM",
+      "review": false
+    },
+    {
+      "subject": "Question on annual prepay discount tiers",
+      "model": "SALES",
+      "expected": "BILLING",
+      "predicted": "BILLING",
+      "priority": "LOW",
+      "predictedPriority": "MEDIUM",
+      "review": false
+    },
+    {
+      "subject": "Card update failed during renewal",
+      "model": "TECHNICAL",
+      "expected": "BILLING",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Refund request for canceled workspace",
+      "model": "MISC",
+      "expected": "BILLING",
+      "predicted": "BILLING",
+      "priority": "HIGH",
+      "predictedPriority": "MEDIUM",
+      "review": false
+    },
+    {
+      "subject": "Need invoice export for quarter close",
+      "model": "BILLING",
+      "expected": "BILLING",
+      "predicted": "BILLING",
+      "priority": "LOW",
+      "predictedPriority": "MEDIUM",
+      "review": true
+    },
+    {
+      "subject": "Proration amount looks incorrect",
+      "model": "BILLING",
+      "expected": "BILLING",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Requesting signed W-9 and remittance details",
+      "model": "SALES",
+      "expected": "BILLING",
+      "predicted": "MISC",
+      "priority": "LOW",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Need immediate confirmation of invoice reversal",
+      "model": "BILLING",
+      "expected": "BILLING",
+      "predicted": "BILLING",
+      "priority": "HIGH",
+      "predictedPriority": "MEDIUM",
+      "review": false
+    },
+    {
+      "subject": "Webhook deliveries delayed by 8-10 minutes",
+      "model": "MISC",
+      "expected": "TECHNICAL",
+      "predicted": "TECHNICAL",
+      "priority": "HIGH",
+      "predictedPriority": "MEDIUM",
+      "review": true
+    },
+    {
+      "subject": "API 429 errors below documented rate limit",
+      "model": "MISC",
+      "expected": "TECHNICAL",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Search index appears stale after bulk import",
+      "model": "BILLING",
+      "expected": "TECHNICAL",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "SSO callback mismatch error in Okta setup",
+      "model": "SALES",
+      "expected": "TECHNICAL",
+      "predicted": "TECHNICAL",
+      "priority": "HIGH",
+      "predictedPriority": "MEDIUM",
+      "review": true
+    },
+    {
+      "subject": "Dashboard reports freeze on date range changes",
+      "model": "BILLING",
+      "expected": "TECHNICAL",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Need root cause for intermittent auth failures",
+      "model": "BILLING",
+      "expected": "TECHNICAL",
+      "predicted": "MISC",
+      "priority": "HIGH",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Feature parity question for GraphQL endpoint",
+      "model": "MISC",
+      "expected": "TECHNICAL",
+      "predicted": "MISC",
+      "priority": "LOW",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "App performance degraded after latest release",
+      "model": "BILLING",
+      "expected": "TECHNICAL",
+      "predicted": "TECHNICAL",
+      "priority": "HIGH",
+      "predictedPriority": "MEDIUM",
+      "review": true
+    },
+    {
+      "subject": "Mobile push notifications not delivered",
+      "model": "MISC",
+      "expected": "TECHNICAL",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "URGENT",
+      "review": true
+    },
+    {
+      "subject": "Export endpoint returns malformed CSV",
+      "model": "BILLING",
+      "expected": "TECHNICAL",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Timeline for multilingual support feature",
+      "model": "SALES",
+      "expected": "SALES",
+      "predicted": "SALES",
+      "priority": "LOW",
+      "predictedPriority": "MEDIUM",
+      "review": false
+    },
+    {
+      "subject": "Requesting pilot with sandbox migration support",
+      "model": "MISC",
+      "expected": "SALES",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Urgent contract question before board review",
+      "model": "MISC",
+      "expected": "SALES",
+      "predicted": "SALES",
+      "priority": "HIGH",
+      "predictedPriority": "URGENT",
+      "review": true
+    },
+    {
+      "subject": "Can we bundle premium support in annual plan?",
+      "model": "SALES",
+      "expected": "SALES",
+      "predicted": "MISC",
+      "priority": "LOW",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "RFP response package request",
+      "model": "SALES",
+      "expected": "SALES",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "URGENT",
+      "review": true
+    },
+    {
+      "subject": "Need quote revision with volume discount",
+      "model": "SALES",
+      "expected": "SALES",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Clarification on onboarding services scope",
+      "model": "MISC",
+      "expected": "SALES",
+      "predicted": "SALES",
+      "priority": "LOW",
+      "predictedPriority": "MEDIUM",
+      "review": true
+    },
+    {
+      "subject": "Help center article link appears broken",
+      "model": "MISC",
+      "expected": "MISC",
+      "predicted": "TECHNICAL",
+      "priority": "LOW",
+      "predictedPriority": "MEDIUM",
+      "review": false
+    },
+    {
+      "subject": "Need admin ownership transfer instructions",
+      "model": "TECHNICAL",
+      "expected": "MISC",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Requesting training session for new agents",
+      "model": "MISC",
+      "expected": "MISC",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Account notifications arriving too frequently",
+      "model": "TECHNICAL",
+      "expected": "MISC",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Urgent question from executive team",
+      "model": "MISC",
+      "expected": "MISC",
+      "predicted": "TECHNICAL",
+      "priority": "HIGH",
+      "predictedPriority": "URGENT",
+      "review": true
+    },
+    {
+      "subject": "Need updated security contact details",
+      "model": "MISC",
+      "expected": "MISC",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "URGENT",
+      "review": true
+    },
+    {
+      "subject": "Branding question for white-label portal",
+      "model": "SALES",
+      "expected": "MISC",
+      "predicted": "SALES",
+      "priority": "MEDIUM",
+      "predictedPriority": "MEDIUM",
+      "review": false
+    },
+    {
+      "subject": "Can support share SLA policy document?",
+      "model": "MISC",
+      "expected": "MISC",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    },
+    {
+      "subject": "Need escalation contact for weekend incidents",
+      "model": "MISC",
+      "expected": "MISC",
+      "predicted": "MISC",
+      "priority": "MEDIUM",
+      "predictedPriority": "LOW",
+      "review": true
+    }
+  ]
+}

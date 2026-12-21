@@ -39,6 +39,7 @@ export type QueueType = typeof Queue[keyof typeof Queue];
 export type AIProviderType = typeof AIProvider[keyof typeof AIProvider];
 
 export interface Ticket {
+  escalation: string | null;
   id: string;
   subject: string;
   customerName: string;
@@ -52,6 +53,8 @@ export interface Ticket {
 }
 
 export interface TicketAIAnalysis {
+  originalTag?: TagType | null;
+  originalPriority?: PriorityType | null;
   id: string;
   ticketId: string;
   aiTag: TagType;
@@ -79,6 +82,8 @@ export interface PaginatedTickets {
 
 export interface Stats {
   overview: {
+    escalated: number;
+    corrected: number;
     totalTickets: number;
     openTickets: number;
     closedTickets: number;
@@ -125,6 +130,8 @@ export interface Stats {
 }
 
 export interface TicketFilters {
+  escalated?: string;
+  sort?: string;
   page?: number;
   limit?: number;
   queue?: QueueType;

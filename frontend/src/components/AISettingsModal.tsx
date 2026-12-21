@@ -210,7 +210,7 @@ export default function AISettingsModal({ open, onClose }: AISettingsModalProps)
               AI Engine Settings
             </h2>
             <p id={descriptionId} className="mt-1 text-sm text-slate-600">
-              Choose a provider, set API keys, and validate connectivity before running triage.
+              OpenAI supports live drafts. Gemini and Kimi use local rules for triage.
             </p>
           </div>
           <button

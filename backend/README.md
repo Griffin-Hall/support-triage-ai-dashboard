@@ -88,18 +88,12 @@ Demo ticket fixtures live in:
 Behavior:
 
 - On API startup, demo tickets seed automatically **only if** no tickets exist.
-- Seed creates ~50 realistic tickets (currently 52), all `OPEN`, with pre-created AI analysis and timestamps spread across recent days.
+- Seed creates 50 fictional tickets, all `OPEN`, with pre-created AI analysis and timestamps spread across recent days.
 - Startup also backfills AI analysis for any later tickets missing `TicketAIAnalysis`.
 - A periodic background backfill also runs every `AUTO_CLASSIFY_INTERVAL_MS` (default 5 minutes) so newly ingested tickets are auto-classified without manual Analyze clicks.
 - In demo mode, close actions are session-scoped (tracked in-memory per `X-Demo-Session-Id`) and are not persisted to the database.
 
-Re-run options:
-
-1. Keep existing data and skip re-seed (default): just start backend normally.
-2. Force re-seed demo data:
-   - Set `FORCE_RESEED_DEMO_TICKETS=true`, then start backend (`npm run dev` or `npm start`)
-   - Or run `npm run db:seed` (forces reseed automatically)
-   - Both options clear existing tickets/analyses and reseed from `seedDemoTickets.ts`
+Startup preserves existing records. Use a fresh, disposable database in sample mode for a clean fixture set. For the order API and inference controls, see the [workspace guide](../README.md).
 
 ## Queue Routing Rules
 

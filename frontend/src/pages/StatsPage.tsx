@@ -1,3 +1,4 @@
+import CompareModels from '../components/CompareModels';
 import { useEffect, useMemo, useState } from 'react';
 import { statsApi } from '../api/client';
 import { useTheme } from '../context/ThemeContext';
@@ -66,13 +67,7 @@ function trendArrow(direction: TrendDirection): string {
   return '-';
 }
 
-function DailyTicketsChart({
-  points,
-  theme,
-}: {
-  points: Stats['dailyTickets'];
-  theme: 'light' | 'dark';
-}) {
+function DailyTicketsChart({ points, theme }: { points: Stats['dailyTickets']; theme: 'light' | 'dark' }) {
   const width = 980;
   const height = 310;
   const margin = { top: 16, right: 16, bottom: 44, left: 44 };
@@ -120,7 +115,7 @@ function DailyTicketsChart({
     .join(' ');
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Daily ticket chart">
       <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded bg-sky-500" />
@@ -137,7 +132,14 @@ function DailyTicketsChart({
           const y = yAt(tick);
           return (
             <g key={tick}>
-              <line x1={margin.left} x2={width - margin.right} y1={y} y2={y} stroke={palette.grid} strokeWidth="1" />
+              <line
+                x1={margin.left}
+                x2={width - margin.right}
+                y1={y}
+                y2={y}
+                stroke={palette.grid}
+                strokeWidth="1"
+              />
               <text x={margin.left - 8} y={y + 4} fontSize="10" textAnchor="end" fill={palette.axis}>
                 {tick}
               </text>
@@ -153,7 +155,15 @@ function DailyTicketsChart({
 
           return (
             <g key={point.date}>
-              <rect x={x - barWidth / 2} y={createdY} width={barWidth} height={barHeight} rx={2} fill={palette.created} fillOpacity="0.75" />
+              <rect
+                x={x - barWidth / 2}
+                y={createdY}
+                width={barWidth}
+                height={barHeight}
+                rx={2}
+                fill={palette.created}
+                fillOpacity="0.75"
+              />
               {showLabel && (
                 <text x={x} y={height - 16} fontSize="10" textAnchor="middle" fill={palette.axis}>
                   {point.label}
@@ -164,7 +174,14 @@ function DailyTicketsChart({
         })}
 
         {points.length > 1 && (
-          <path d={closedPath} fill="none" stroke={palette.closed} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d={closedPath}
+            fill="none"
+            stroke={palette.closed}
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         )}
 
         {points.map((point, index) => {
@@ -180,6 +197,20 @@ function DailyTicketsChart({
 
 export default function StatsPage() {
   const { theme } = useTheme();
+  const [report, setReport] = useState<Awaited<ReturnType<typeof statsApi.evaluate>>>();
+  const [evaluating, setEvaluating] = useState(false);
+  const [evaluationError, setEvaluationError] = useState('');
+  const evaluate = async () => {
+    setEvaluating(true);
+    setEvaluationError('');
+    try {
+      setReport(await statsApi.evaluate());
+    } catch {
+      setEvaluationError('Evaluation unavailable. Please retry.');
+    } finally {
+      setEvaluating(false);
+    }
+  };
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -246,47 +277,42 @@ export default function StatsPage() {
 
   return (
     <div className="space-y-4 pb-6">
-      <section className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-lg backdrop-blur">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">KPI Snapshot</p>
-            <h3 className="mt-1 text-2xl font-bold text-slate-900">Operational performance</h3>
-            <p className="mt-2 text-sm text-slate-600">
-              Track closure throughput, AI-draft usage, and daily intake trends.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void loadStats()}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            Refresh
-          </button>
-        </div>
-      </section>
-
+      <div className="page-title">
+        <h1>Analytics</h1>
+        <button className="soft-button" onClick={loadStats}>
+          Refresh
+        </button>
+      </div>
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <article className="rounded-3xl border border-white/70 bg-white/90 p-4 shadow-sm backdrop-blur">
           <p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">Tickets Closed</p>
           <p className="mt-2 text-3xl font-bold text-slate-900">{formatNumber(stats.kpis.ticketsClosed.total)}</p>
           <p className="mt-2 text-xs text-slate-600">
-            7d: {formatNumber(stats.kpis.ticketsClosed.last7Days)} | 30d: {formatNumber(stats.kpis.ticketsClosed.last30Days)}
+            7d: {formatNumber(stats.kpis.ticketsClosed.last7Days)} | 30d:{' '}
+            {formatNumber(stats.kpis.ticketsClosed.last30Days)}
           </p>
-          {derived && (
-            <span className={`mt-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${trendClasses(derived.closedTrend.direction)}`}>
+          {derived && stats.dailyTicketsMeta.mode === 'actual' && (
+            <span
+              className={`mt-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${trendClasses(derived.closedTrend.direction)}`}
+            >
               {trendArrow(derived.closedTrend.direction)} {derived.closedTrend.label} vs previous 7d
             </span>
           )}
         </article>
 
         <article className="rounded-3xl border border-white/70 bg-white/90 p-4 shadow-sm backdrop-blur">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">AI Drafts Created</p>
-          <p className="mt-2 text-3xl font-bold text-slate-900">{formatNumber(stats.kpis.aiDraftsCreated.total)}</p>
-          <p className="mt-2 text-xs text-slate-600">
-            7d: {formatNumber(stats.kpis.aiDraftsCreated.last7Days)} | 30d: {formatNumber(stats.kpis.aiDraftsCreated.last30Days)}
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">Drafts created</p>
+          <p className="mt-2 text-3xl font-bold text-slate-900">
+            {formatNumber(stats.kpis.aiDraftsCreated.total)}
           </p>
-          {derived && (
-            <span className={`mt-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${trendClasses(derived.aiDraftTrend.direction)}`}>
+          <p className="mt-2 text-xs text-slate-600">
+            7d: {formatNumber(stats.kpis.aiDraftsCreated.last7Days)} | 30d:{' '}
+            {formatNumber(stats.kpis.aiDraftsCreated.last30Days)}
+          </p>
+          {derived && stats.dailyTicketsMeta.mode === 'actual' && (
+            <span
+              className={`mt-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${trendClasses(derived.aiDraftTrend.direction)}`}
+            >
               {trendArrow(derived.aiDraftTrend.direction)} {derived.aiDraftTrend.label} vs baseline week
             </span>
           )}
@@ -299,8 +325,10 @@ export default function StatsPage() {
         </article>
 
         <article className="rounded-3xl border border-white/70 bg-white/90 p-4 shadow-sm backdrop-blur">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">AI Acceptance Rate</p>
-          <p className="mt-2 text-3xl font-bold text-slate-900">{stats.aiPerformance.acceptanceRate}%</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-slate-500">Draft acceptance</p>
+          <p className="mt-2 text-3xl font-bold text-slate-900">
+            {stats.aiPerformance.decidedAnalyses ? stats.aiPerformance.acceptanceRate + '%' : '—'}
+          </p>
           <p className="mt-2 text-xs text-slate-600">
             Accepted: {formatNumber(stats.aiPerformance.acceptedAnalyses)} / Decided:{' '}
             {formatNumber(stats.aiPerformance.decidedAnalyses)}
@@ -308,10 +336,79 @@ export default function StatsPage() {
         </article>
       </section>
 
+      <section className="panel message">
+        <h2>Open tickets by priority</h2>
+        <div className="priority-mix">
+          {stats.priorities.map(({ priority, count }) => (
+            <div key={priority}>
+              <div className="row">
+                <span className={'level ' + priority}>{priority[0] + priority.slice(1).toLowerCase()}</span>
+                <strong>{count}</strong>
+              </div>
+              <progress aria-label={priority + ' tickets'} value={count} max={stats.overview.openTickets || 1} />
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="panel message">
+        <div className="row flex-wrap">
+          <h2>Triage quality</h2>
+          <button disabled={evaluating} className="primary" onClick={evaluate}>
+            {evaluating ? 'Checking…' : 'Run evaluation'}
+          </button>
+        </div>
+        <p className="hint">
+          Agent corrections on closed tickets · {stats.overview.corrected} &nbsp; / &nbsp; Open escalations ·{' '}
+          {stats.overview.escalated}
+        </p>
+        <small>
+          Compare local rules with a naive Bayes text classifier. Each prediction holds out one ticket and trains
+          on the other 49. No external API calls.
+        </small>
+        {evaluationError && <div role="alert">{evaluationError}</div>}
+        {report && (
+          <>
+            <div className="ai-note" role="status">
+              {report.matches} / {report.total} categories matched · {report.detected} / {report.urgent} urgent
+              tickets detected · {report.reviews} flagged for review
+            </div>
+            <details>
+              <summary>
+                Local model · {report.modelMatches} / {report.total} categories matched
+              </summary>
+              {report.modelErrors.map((r) => (
+                <div className="lineitem flex-wrap" key={r.subject}>
+                  <strong>{r.subject}</strong>
+                  <span>
+                    {r.expected} → {r.model || 'Abstained'}
+                  </span>
+                </div>
+              ))}
+            </details>
+            <CompareModels />
+            <details>
+              <summary>Review {report.errors.length} differences in category or priority</summary>
+              {report.errors.map((row) => (
+                <div key={row.subject} className="lineitem flex-wrap">
+                  <strong>{row.subject}</strong>
+                  <div>
+                    Expected {row.expected} · {row.priority}
+                    <small>
+                      Predicted {row.predicted} · {row.predictedPriority}
+                    </small>
+                  </div>
+                </div>
+              ))}
+            </details>
+          </>
+        )}
+      </section>
       <section className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-sm backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h4 className="text-sm font-semibold text-slate-900">Daily Tickets ({stats.dailyTicketsMeta.windowDays} days)</h4>
+            <h4 className="text-sm font-semibold text-slate-900">
+              Daily Tickets ({stats.dailyTicketsMeta.windowDays} days)
+            </h4>
             <p className="mt-1 text-xs text-slate-600">Created vs closed ticket volume by day.</p>
           </div>
           <span

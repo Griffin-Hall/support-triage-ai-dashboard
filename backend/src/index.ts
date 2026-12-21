@@ -1,3 +1,4 @@
+import ordersRouter from './routes/orders';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -30,6 +31,7 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+app.use('/orders', ordersRouter);
 app.use('/tickets', ticketsRouter);
 app.use('/stats', statsRouter);
 app.use('/ai', aiSettingsRouter);
@@ -68,7 +70,7 @@ async function startServer() {
     console.error('Failed to seed demo tickets:', error);
   }
 
-  app.listen(PORT, () => {
+  app.listen(Number(PORT), process.env.HOST || '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);
     console.log(`Health check: http://localhost:${PORT}/health`);
 
